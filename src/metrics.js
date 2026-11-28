@@ -49,8 +49,34 @@ set('~', [220, 420]);
 set('^', [450, CAP]);
 set('¿¡', [DESC, XH]);
 
+// Thai. Consonant bodies sit on the baseline at roughly x-height; a few
+// consonants have ascending or descending tails.
+const TH = 500; // Thai consonant body height
+set('กขฃคฅฆงจฉชซฌณดตถทธนบผพภมยรลวศษสหอฮ', [0, TH]);
+set('ฑ', [0, 600]);
+set('ปฝฟฬ', [0, ASC]);
+set('ฎฏ', [DESC, TH]);
+set('ญฐ', [-180, TH]);
+set('ฤฦ', [DESC, TH]);
+set('ะาๅ', [0, TH]);
+set('ำ', [0, 700]);
+set('เแโใไ', [0, 700]);
+set('๐๑๒๓๔๕๖๗๘๙', [0, TH]);
+set('ฯๆ', [0, TH]);
+// Combining marks (tone marks, upper and lower vowels). They have no advance
+// and are drawn just left of the pen position, over the previous consonant.
+const MARK_BANDS = new Map();
+const setMark = (chars, b) => [...chars].forEach((c) => MARK_BANDS.set(c, b));
+setMark('่้๊๋์', [580, 760]);
+setMark('ัิีึื็ํ', [530, 680]);
+setMark('ฺุู', [-200, -50]);
+
 function band(char) {
-  return BANDS.get(char) || [0, CAP];
+  return MARK_BANDS.get(char) || BANDS.get(char) || [0, CAP];
+}
+
+function isMark(char) {
+  return MARK_BANDS.has(char);
 }
 
 /**
@@ -67,6 +93,17 @@ function placeGlyph(d, cropSize, pad, char, { lsb = 50, rsb = 50 } = {}) {
   const inkH = cropSize.height - 2 * pad;
   const [bot, top] = band(char);
   const s = (top - bot) / inkH;
+  if (isMark(char)) {
+    // zero-width: ink ends a little left of the pen, over the previous glyph
+    const w = inkW * s;
+    const shifted = svgpath(d)
+      .translate(-pad, -pad)
+      .scale(s, -s)
+      .translate(-rsb - 40 - w, top)
+      .round(1)
+      .toString();
+    return { d: fixWinding(shifted), advance: 0 };
+  }
   const placed = svgpath(d)
     .translate(-pad, -pad)
     .scale(s, -s)
@@ -76,4 +113,4 @@ function placeGlyph(d, cropSize, pad, char, { lsb = 50, rsb = 50 } = {}) {
   return { d: fixWinding(placed), advance: Math.round(lsb + inkW * s + rsb) };
 }
 
-module.exports = { UPM, ASCENT, DESCENT, XH, CAP, band, placeGlyph };
+module.exports = { UPM, ASCENT, DESCENT, XH, CAP, band, isMark, placeGlyph };
